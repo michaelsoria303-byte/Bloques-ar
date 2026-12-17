@@ -33,7 +33,7 @@ ul.tips{color:var(--sub);padding-left:20px;font-size:14px}
 #stage{background:#000}
 .eye{position:absolute;top:0;bottom:0;overflow:hidden;background:#0b0d12}
 .eye video.pt{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.eye video.mini{position:absolute;right:10px;bottom:10px;width:26%;max-width:170px;border-radius:10px;opacity:.85;transform:scaleX(-1)}
+.eye video.mini{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45;transform:scaleX(-1)}
 .win{position:absolute;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 8px 30px rgba(0,0,0,.6);outline:3px solid rgba(255,255,255,.25)}
 .win.hot{outline-color:#ffd400}
 .win .video{position:absolute;left:0;right:0;top:0;background:#000}
@@ -92,7 +92,7 @@ ul.tips{color:var(--sub);padding-left:20px;font-size:14px}
   <button class="btn" id="go">Abrir</button>
 
   <ul class="tips">
-    <li><b>Pellizco</b> = juntar el pulgar y el índice. Un punto en la pantalla muestra tu mano.</li>
+    <li>El puntero es la <b>punta de tu índice</b>. Para tocar algo: <b>pellizcá</b> (juntá pulgar e índice) o <b>dejá el dedo quieto</b> encima 1 segundo.</li>
     <li><b>Mover:</b> pellizcá el video y arrastrá. <b>Tamaño:</b> la esquina amarilla, o el video con las dos manos.</li>
     <li><b>Buscar:</b> botón 🔍, y escribí pellizcando las teclas o tocá 🎤 y decí lo que buscás.</li>
     <li>Con gafas, el video queda fijo en tu casa: si girás la cabeza, se queda ahí. El botón ⌖ lo trae adelante tuyo.</li>
@@ -442,13 +442,22 @@ function detectHands() {
     const ix = lm[8].x, iy = lm[8].y, tx = lm[4].x, ty = lm[4].y;
     const size = Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y) || 0.1;
     const ratio = Math.hypot(ix - tx, iy - ty) / size;
-    let px = (ix + tx) / 2 * vw * sc + ox, py = (iy + ty) / 2 * vh * sc + oy;
-    if (mirror) px = e.w - px;
-    const s = smooth[hand] || { x: px, y: py, pinch: false };
-    // suavizado que sigue rápido los movimientos grandes y quieto en los chicos (menos retraso)
-    const jump = Math.hypot(px - s.x, py - s.y), a = Math.min(0.9, 0.35 + jump / 60);
-    s.x += (px - s.x) * a; s.y += (py - s.y) * a;
+    const toEye = (x, y) => { let X = x * vw * sc + ox; if (mirror) X = e.w - X; return { x: X, y: y * vh * sc + oy }; };
+    const tip = toEye(ix, iy), mid = toEye((ix + tx) / 2, (iy + ty) / 2);
+    const s = smooth[hand] || { x: tip.x, y: tip.y, pinch: false };
+    const wasPinch = s.pinch;
     s.pinch = s.pinch ? ratio < 0.5 : ratio < 0.32;
+    if (s.pinch) {
+      // Pellizcando: el puntero queda donde estaba la punta del dedo antes de cerrar la mano,
+      // y se mueve igual que se mueve la mano (para arrastrar)
+      if (!wasPinch) s.base = { mx: mid.x, my: mid.y, x: s.x, y: s.y };
+      s.x = s.base.x + (mid.x - s.base.mx); s.y = s.base.y + (mid.y - s.base.my);
+    } else if (ratio > 0.55) {
+      // Mano abierta: el puntero es la PUNTA del índice
+      const jump = Math.hypot(tip.x - s.x, tip.y - s.y), a = Math.min(0.9, 0.35 + jump / 60);
+      s.x += (tip.x - s.x) * a; s.y += (tip.y - s.y) * a;
+    }
+    // (entre 0.32 y 0.55 la mano se está cerrando: el puntero no se mueve, así el clic no se corre)
     smooth[hand] = s;
     out.push({ id: hand, x: s.x, y: s.y, pinch: s.pinch });
   });
@@ -475,7 +484,8 @@ function actAt(q) {
 function inRect(q, r, pad = 0) { return q.x >= r.x - pad && q.x <= r.x + r.w + pad && q.y >= r.y - pad && q.y <= r.y + r.h + pad; }
 
 // ---------- Gestos ----------
-let grabs = {}, scaleStart = null;
+let grabs = {}, scaleStart = null, dwell = {};
+const DWELL_MS = 900;
 function handleGestures() {
   const e = eyeSize(), p = winPx();
   const winR = { x: p.x, y: p.y, w: p.w, h: p.h }, gripR = { x: p.x + p.w - p.bh * 1.4, y: p.y + p.h - p.bh * 1.4, w: p.bh * 1.6, h: p.bh * 1.6 };
@@ -493,6 +503,17 @@ function handleGestures() {
     } else if (!c.pinch && g) delete grabs[c.id];
   }
   for (const id in grabs) if (!now[id]) delete grabs[id];
+
+  // Otra forma de tocar: dejar el dedo quieto sobre un botón o tecla 0,9 segundos
+  const t = performance.now();
+  for (const c of cursors) {
+    if (c.pinch) { delete dwell[c.id]; continue; }
+    const act = actAt(c), d = dwell[c.id];
+    if (!act) { delete dwell[c.id]; continue; }
+    if (!d || d.act !== act) dwell[c.id] = { act, t0: t, done: false };
+    else if (!d.done && t - d.t0 > DWELL_MS) { press(act); d.done = true; }
+  }
+  for (const id in dwell) if (!now[id]) delete dwell[id];
 
   const two = Object.keys(grabs).filter(id => grabs[id].mode === 'move' || grabs[id].mode === 'scale');
   if (two.length >= 2) {
@@ -579,6 +600,14 @@ function loop() {
       fctx.beginPath(); fctx.arc(x, c.y, r, 0, 7);
       fctx.fillStyle = c.pinch ? 'rgba(255,212,0,.95)' : 'rgba(255,255,255,.35)'; fctx.fill();
       fctx.lineWidth = 3; fctx.strokeStyle = c.pinch ? '#000' : '#fff'; fctx.stroke();
+      const d = dwell[c.id];
+      if (d && !d.done) {
+        const k = Math.min(1, (performance.now() - d.t0) / DWELL_MS);
+        fctx.beginPath(); fctx.arc(x, c.y, r * 1.6, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+        fctx.lineWidth = 4; fctx.strokeStyle = '#ffd400'; fctx.stroke();
+      }
+      // punto chico exacto en la punta del dedo
+      fctx.beginPath(); fctx.arc(x, c.y, 3, 0, 7); fctx.fillStyle = '#ff3b4f'; fctx.fill();
     }
   }
   if (performance.now() > statusUntil) status('');
