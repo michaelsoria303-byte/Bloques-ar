@@ -84,6 +84,9 @@ ul.tips{color:var(--sub);padding-left:20px;font-size:14px}
     <label for="ipd">Separación de las imágenes: <span id="ipdVal"></span></label>
     <input id="ipd" type="range" min="0" max="8" step="0.5" style="width:100%">
     <p class="sub" style="font-size:13px;margin:4px 0 0">Si con las gafas ves doble o borroso, mové esto: hacia la derecha junta las dos imágenes.</p>
+    <label for="zoom">Tamaño de la imagen: <span id="zoomVal"></span>%</label>
+    <input id="zoom" type="range" min="55" max="100" step="5" style="width:100%">
+    <p class="sub" style="font-size:13px;margin:4px 0 0">Si con las gafas no ves los bordes, bajalo: achica la imagen para que entre toda en las lentes.</p>
   </div>
   <div class="warn" id="warn" style="display:none">⚠️ Con las gafas ves por la cámara: más borroso, con algo de demora y sin profundidad. No uses cuchillos, hornallas ni aceite caliente con las gafas puestas.</div>
 
@@ -134,6 +137,10 @@ function setMode(m) {
 let ipd = store.get('yh_ipd', 3.5);
 $('ipd').value = ipd; $('ipdVal').textContent = ipd;
 $('ipd').oninput = () => { ipd = +$('ipd').value; $('ipdVal').textContent = ipd; store.set('yh_ipd', ipd); };
+let zoom = store.get('yh_zoom', 100);
+$('zoom').value = zoom; $('zoomVal').textContent = zoom;
+$('zoom').oninput = () => { zoom = +$('zoom').value; $('zoomVal').textContent = zoom; store.set('yh_zoom', zoom); };
+const K = () => vr ? zoom / 100 : 1;
 const eyeOff = (i) => vr ? (i ? -1 : 1) * innerWidth * ipd / 100 / 2 : 0;
 $('modePick').querySelectorAll('button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 setMode(mode);
@@ -256,6 +263,7 @@ function layout() {
   const e = eyeSize(), p = winPx();
   eyes.forEach((eye, i) => {
     eye.style.left = (i * e.w + eyeOff(i)) + 'px'; eye.style.width = e.w + 'px';
+    eye.style.transform = K() < 1 ? `scale(${K()})` : '';
     const w = eye.querySelector('.win');
     Object.assign(w.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: p.h + 'px' });
     w.querySelector('.video').style.height = p.vh + 'px';
@@ -486,9 +494,11 @@ function actAt(q) {
   let best = null, bestD = 1e9;
   for (const el of els) {
     const r = el.getBoundingClientRect(); if (!r.width) continue;
+    // (si la imagen está achicada, el punto de la mano también se achica igual)
+    const qx = q.x * K(), qy = q.y * K();
     const x = r.left - eb.left, y = r.top - eb.top, pad = Math.min(r.width, r.height) * 0.15;
-    if (q.x >= x - pad && q.x <= x + r.width + pad && q.y >= y - pad && q.y <= y + r.height + pad) {
-      const d = Math.hypot(q.x - (x + r.width / 2), q.y - (y + r.height / 2));
+    if (qx >= x - pad && qx <= x + r.width + pad && qy >= y - pad && qy <= y + r.height + pad) {
+      const d = Math.hypot(qx - (x + r.width / 2), qy - (y + r.height / 2));
       if (d < bestD) { bestD = d; best = el.dataset.act; }
     }
   }
@@ -554,7 +564,7 @@ function saveWinSoon() { clearTimeout(saveT); saveT = setTimeout(() => store.set
 
 // También con el dedo en la pantalla: tocar botones, arrastrar y pellizcar para el tamaño
 const touches = new Map(); let pinch0 = null;
-function eyePoint(ev) { const e = eyeSize(), i = vr && ev.clientX >= e.w ? 1 : 0; return { x: ev.clientX - i * e.w - eyeOff(i), y: ev.clientY }; }
+function eyePoint(ev) { const e = eyeSize(), i = vr && ev.clientX >= e.w ? 1 : 0, k = K(); return { x: (ev.clientX - i * e.w - eyeOff(i) - e.w / 2) / k + e.w / 2, y: (ev.clientY - e.h / 2) / k + e.h / 2 }; }
 $('fx').addEventListener('pointerdown', (ev) => {
   const q = eyePoint(ev); touches.set(ev.pointerId, q);
   if (touches.size === 1) {
@@ -607,7 +617,7 @@ function drawHands(e, H) {
   mctx.globalCompositeOperation = 'source-over';
   for (let i = 0; i < (vr ? 2 : 1); i++) {
     fctx.save(); fctx.beginPath(); fctx.rect(i * e.w, 0, e.w, H); fctx.clip();
-    fctx.drawImage(mask, 0, 0, mask.width, mask.height, i * e.w + eyeOff(i), 0, e.w, H); fctx.restore();
+    const k = K(); fctx.drawImage(mask, 0, 0, mask.width, mask.height, i * e.w + eyeOff(i) + e.w * (1 - k) / 2, H * (1 - k) / 2, e.w * k, H * k); fctx.restore();
   }
 }
 
@@ -645,18 +655,18 @@ function loop() {
   if (vr) { fctx.fillStyle = '#000'; fctx.fillRect(e.w - 2, 0, 4, H); }
   for (let i = 0; i < (vr ? 2 : 1); i++) {
     for (const c of cursors) {
-      const x = c.x + i * e.w + eyeOff(i), r = Math.min(e.w, H) * (c.pinch ? 0.022 : 0.03);
-      fctx.beginPath(); fctx.arc(x, c.y, r, 0, 7);
+      const k = K(), x = i * e.w + eyeOff(i) + e.w / 2 + (c.x - e.w / 2) * k, cy = H / 2 + (c.y - H / 2) * k, r = Math.min(e.w, H) * (c.pinch ? 0.022 : 0.03) * k;
+      fctx.beginPath(); fctx.arc(x, cy, r, 0, 7);
       fctx.fillStyle = c.pinch ? 'rgba(255,212,0,.95)' : 'rgba(255,255,255,.35)'; fctx.fill();
       fctx.lineWidth = 3; fctx.strokeStyle = c.pinch ? '#000' : '#fff'; fctx.stroke();
       const d = dwell[c.id];
       if (d && !d.done) {
         const k = Math.min(1, (performance.now() - d.t0) / DWELL_MS);
-        fctx.beginPath(); fctx.arc(x, c.y, r * 1.6, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+        fctx.beginPath(); fctx.arc(x, cy, r * 1.6, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
         fctx.lineWidth = 4; fctx.strokeStyle = '#ffd400'; fctx.stroke();
       }
       // punto chico exacto en la punta del dedo
-      fctx.beginPath(); fctx.arc(x, c.y, 3, 0, 7); fctx.fillStyle = '#ff3b4f'; fctx.fill();
+      fctx.beginPath(); fctx.arc(x, cy, 3, 0, 7); fctx.fillStyle = '#ff3b4f'; fctx.fill();
     }
   }
   if (performance.now() > statusUntil) status('');
