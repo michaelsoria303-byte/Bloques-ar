@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Bloques AR</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#10141c;color:#fff;font:16px/1.45 "Trebuchet MS",system-ui,sans-serif}
+#intro{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;background:linear-gradient(#2b4a7a,#10141c)}
+h1{font-size:42px;line-height:1.05;margin:0}
+p{margin:0;max-width:36ch;color:#cdd6e4}
+.btn{min-height:54px;min-width:220px;padding:0 26px;border:0;border-radius:14px;font:800 19px "Trebuchet MS",system-ui;background:#ffcc33;color:#3a2a00;box-shadow:0 5px 0 #b38700}
+.btn:disabled{opacity:.5}
+#msg{color:#ffb4b4;font-weight:700;max-width:36ch}
+ul{text-align:left;color:#cdd6e4;max-width:36ch;padding-left:20px;font-size:14px}
+#ov{display:none;position:fixed;inset:0;pointer-events:none}
+#ov.on{display:block}
+#top{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
+.pill{pointer-events:auto;border:0;border-radius:12px;background:rgba(10,14,20,.65);color:#fff;font:700 15px "Trebuchet MS",system-ui;padding:10px 14px}
+.pill.on{background:#ffcc33;color:#3a2a00}
+#hint{position:absolute;left:50%;top:50%;transform:translate(-50%,60px);background:rgba(10,14,20,.65);border-radius:10px;padding:8px 12px;font-size:14px;text-align:center;max-width:80%}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#cross::before{left:10px;top:0;width:2px;height:22px}#cross::after{top:10px;left:0;height:2px;width:22px}
+#bottom{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
+#modes{display:flex;gap:8px}
+#bar{pointer-events:auto;display:flex;gap:4px;padding:4px;background:rgba(10,14,20,.6);border-radius:10px;flex-wrap:wrap;justify-content:center;max-width:96vw}
+#bar button{width:40px;height:40px;border:2px solid transparent;border-radius:6px;background-size:cover;image-rendering:pixelated;padding:0}
+#bar button.sel{border-color:#fff;box-shadow:0 0 0 2px #000}
+#size{display:flex;gap:6px}
+</style>
+</head>
+<body>
+<div id="intro">
+  <h1>Bloques<br>AR</h1>
+  <p>Construí con bloques encima de tu mesa, tu piso o tu cama, viéndolos a través de la cámara.</p>
+  <button class="btn" id="start" disabled>Cargando…</button>
+  <div id="msg"></div>
+  <ul>
+    <li>Necesita un celular Android con Chrome y <b>Servicios de Google Play para AR</b> (casi todos los modernos lo tienen).</li>
+    <li>Mové despacio el celular apuntando al piso o a una mesa hasta que aparezca el círculo.</li>
+    <li>Tocá la pantalla para poner un bloque donde apunta la cruz.</li>
+  </ul>
+</div>
+
+<div id="ov">
+  <div id="top">
+    <div id="size">
+      <button class="pill" data-s="0.05">Chico</button>
+      <button class="pill on" data-s="0.1">Medio</button>
+      <button class="pill" data-s="0.25">Grande</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="pill" id="undo">Deshacer</button>
+      <button class="pill" id="exit">Salir</button>
+    </div>
+  </div>
+  <div id="cross"></div>
+  <div id="hint">Mové el celular despacio apuntando al piso o a una mesa</div>
+  <div id="bottom">
+    <div id="modes">
+      <button class="pill on" id="mPlace">Poner</button>
+      <button class="pill" id="mBreak">Romper</button>
+    </div>
+    <div id="bar"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const msg = (t) => { $('msg').textContent = t; };
+if (typeof THREE === 'undefined') { msg('No se pudo cargar el motor 3D. Revisá la conexión y recargá.'); throw 0; }
+
+// ---------- Texturas pixel art propias ----------
+const TS = 16;
+let rs = 777; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+const sh = (r, g, b, k) => `rgb(${Math.min(255, r * k) | 0},${Math.min(255, g * k) | 0},${Math.min(255, b * k) | 0})`;
+function makeTile(fn) {
+  const c = document.createElement('canvas'); c.width = c.height = TS; const x2 = c.getContext('2d');
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { x2.fillStyle = fn(x, y); x2.fillRect(x, y, 1, 1); }
+  return c;
+}
+const tiles = {
+  grassTop: makeTile(() => sh(92, 170, 60, 0.8 + rnd() * 0.35)),
+  grassSide: makeTile((x, y) => (y < 3 + (rnd() * 2 | 0) ? sh(92, 170, 60, 0.8 + rnd() * 0.3) : sh(134, 92, 58, 0.8 + rnd() * 0.35))),
+  dirt: makeTile(() => sh(134, 92, 58, 0.8 + rnd() * 0.35)),
+  stone: makeTile(() => sh(128, 128, 132, 0.78 + rnd() * 0.35)),
+  planks: makeTile((x, y) => sh(190, 146, 86, ((y % 4 === 3) ? 0.7 : (x === ((y >> 2) * 5) % 16) ? 0.75 : 0.92) + rnd() * 0.12)),
+  log: makeTile((x) => sh(112, 80, 48, (x % 4 === 0 ? 0.7 : 0.95) + rnd() * 0.15)),
+  logTop: makeTile((x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return d > 6.5 ? sh(112, 80, 48, 0.9) : sh(186, 150, 96, ((d | 0) % 2 ? 0.85 : 1) + rnd() * 0.08); }),
+  brick: makeTile((x, y) => { const off = (y >> 2) % 2 ? 4 : 0; return (y % 4 === 3 || (x + off) % 8 === 7) ? sh(200, 196, 186, 0.9) : sh(170, 72, 54, 0.85 + rnd() * 0.25); }),
+  glass: makeTile((x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? 'rgba(220,240,255,.95)' : (x - y === 3 || x - y === 4) ? 'rgba(255,255,255,.6)' : 'rgba(200,230,255,.15)')),
+  leaves: makeTile(() => sh(58, 140, 52, 0.6 + rnd() * 0.5)),
+  sand: makeTile(() => sh(226, 210, 150, 0.88 + rnd() * 0.18)),
+  gold: makeTile((x, y) => sh(240, 196, 60, ((x + y) % 5 === 0 ? 1.15 : 0.9) + rnd() * 0.12)),
+  wool: makeTile(() => sh(214, 70, 120, 0.85 + rnd() * 0.2)),
+  water: makeTile(() => `rgba(52,112,214,${0.65 + rnd() * 0.15})`),
+};
+const texOf = {};
+for (const k in tiles) { const t = new THREE.CanvasTexture(tiles[k]); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; texOf[k] = t; }
+const mat = (k, clear) => new THREE.MeshLambertMaterial({ map: texOf[k], transparent: !!clear, opacity: 1, alphaTest: clear ? 0.05 : 0 });
+// orden de caras en three: +x, -x, +y, -y, +z, -z
+const BLOCKS = [
+  { n: 'Pasto', icon: 'grassSide', m: () => { const s = mat('grassSide'); return [s, s, mat('grassTop'), mat('dirt'), s, s]; } },
+  { n: 'Tierra', icon: 'dirt' }, { n: 'Piedra', icon: 'stone' }, { n: 'Madera', icon: 'planks' },
+  { n: 'Tronco', icon: 'log', m: () => { const s = mat('log'), t = mat('logTop'); return [s, s, t, t, s, s]; } },
+  { n: 'Ladrillo', icon: 'brick' }, { n: 'Vidrio', icon: 'glass', clear: true }, { n: 'Hojas', icon: 'leaves' },
+  { n: 'Arena', icon: 'sand' }, { n: 'Agua', icon: 'water', clear: true }, { n: 'Oro', icon: 'gold' }, { n: 'Lana', icon: 'wool' },
+];
+BLOCKS.forEach(b => { b.mats = b.m ? b.m() : mat(b.icon, b.clear); });
+
+// ---------- Escena ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+renderer.domElement.style.display = 'none';
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 40);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(1, 2, 1.5); scene.add(sun);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+const reticle = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.045, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false }));
+ghost.visible = false; scene.add(ghost);
+const ghostEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffffff }));
+ghost.add(ghostEdges);
+
+// ---------- Estado ----------
+let size = 0.1, origin = null, sel = 0, mode = 'place';
+const blocks = new Map(); // "i,j,k" -> mesh
+const history = [];
+const boxGeo = {};
+const geoFor = (s) => boxGeo[s] || (boxGeo[s] = new THREE.BoxGeometry(s, s, s));
+
+const keyOf = (i, j, k) => `${i},${j},${k}`;
+function cellOfPoint(p) { return [Math.round((p.x - origin.x) / size), Math.round((p.y - origin.y) / size), Math.round((p.z - origin.z) / size)]; }
+function centerOf(i, j, k) { return new THREE.Vector3(origin.x + i * size, origin.y + j * size, origin.z + k * size); }
+
+function addBlock(i, j, k, b, record = true) {
+  const key = keyOf(i, j, k); if (blocks.has(key)) return false;
+  const m = new THREE.Mesh(geoFor(size), BLOCKS[b].mats);
+  m.position.copy(centerOf(i, j, k)); m.userData = { i, j, k, b, s: size };
+  if (BLOCKS[b].clear) m.renderOrder = 1;
+  scene.add(m); blocks.set(key, m);
+  if (record) history.push({ t: 'add', key });
+  return true;
+}
+function removeBlock(key, record = true) {
+  const m = blocks.get(key); if (!m) return;
+  scene.remove(m); blocks.delete(key);
+  if (record) history.push({ t: 'del', key, d: m.userData });
+}
+
+// ---------- Interfaz ----------
+const bar = $('bar');
+BLOCKS.forEach((b, i) => {
+  const el = document.createElement('button');
+  el.style.backgroundImage = `url(${tiles[b.icon].toDataURL()})`; el.setAttribute('aria-label', b.n);
+  el.onclick = () => { sel = i; [...bar.children].forEach((c, k) => c.classList.toggle('sel', k === i)); setMode('place'); };
+  bar.appendChild(el);
+});
+bar.children[0].classList.add('sel');
+function setMode(m) { mode = m; $('mPlace').classList.toggle('on', m === 'place'); $('mBreak').classList.toggle('on', m === 'break'); }
+$('mPlace').onclick = () => setMode('place');
+$('mBreak').onclick = () => setMode('break');
+document.querySelectorAll('#size .pill').forEach(b => b.onclick = () => {
+  if (blocks.size && origin) { $('hint').textContent = 'Para cambiar el tamaño, primero borrá todo con Deshacer o salí y volvé a entrar.'; $('hint').style.display = ''; return; }
+  size = +b.dataset.s; document.querySelectorAll('#size .pill').forEach(x => x.classList.toggle('on', x === b)); origin = null;
+});
+$('undo').onclick = () => {
+  const h = history.pop(); if (!h) return;
+  if (h.t === 'add') removeBlock(h.key, false);
+  else { const d = h.d; addBlock(d.i, d.j, d.k, d.b, false); }
+  if (!blocks.size) origin = null;
+};
+// Los toques sobre los botones no cuentan como "tocar el mundo"
+$('ov').addEventListener('beforexrselect', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+
+// ---------- Apuntar ----------
+const raycaster = new THREE.Raycaster();
+let hitPose = null;
+function aimed() {
+  const cam = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
+  const o = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+  const q = new THREE.Quaternion().setFromRotationMatrix(cam.matrixWorld);
+  raycaster.set(o, new THREE.Vector3(0, 0, -1).applyQuaternion(q));
+  const list = [...blocks.values()];
+  const hit = raycaster.intersectObjects(list, false)[0];
+  return hit || null;
+}
+function targetCell() {
+  const hit = aimed();
+  if (hit) {
+    const d = hit.object.userData, n = hit.face.normal;
+    if (mode === 'break') return { breakKey: keyOf(d.i, d.j, d.k), obj: hit.object };
+    return { cell: [d.i + Math.round(n.x), d.j + Math.round(n.y), d.k + Math.round(n.z)] };
+  }
+  if (mode === 'break' || !hitPose) return null;
+  const p = new THREE.Vector3().setFromMatrixPosition(hitPose);
+  if (!origin) return { first: p };
+  const c = cellOfPoint(new THREE.Vector3(p.x, p.y + size / 2, p.z));
+  return { cell: c };
+}
+
+function onSelect() {
+  const t = targetCell(); if (!t) return;
+  if (t.breakKey) { removeBlock(t.breakKey); if (!blocks.size) origin = null; buzz(20); return; }
+  if (t.first) { origin = new THREE.Vector3(t.first.x, t.first.y + size / 2, t.first.z); addBlock(0, 0, 0, sel); buzz(15); return; }
+  if (t.cell && addBlock(...t.cell, sel)) buzz(15);
+}
+const buzz = (ms) => { try { navigator.vibrate(ms); } catch {} };
+
+// ---------- Sesión AR ----------
+let session = null, hitSource = null;
+async function startAR() {
+  msg('');
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: $('ov') },
+    });
+  } catch (e) { msg('No se pudo iniciar la realidad aumentada. Revisá que Chrome tenga permiso de cámara y que esté instalado "Servicios de Google Play para AR".'); return; }
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer = await session.requestReferenceSpace('viewer');
+  hitSource = await session.requestHitTestSource({ space: viewer });
+  session.addEventListener('select', onSelect);
+  session.addEventListener('end', () => {
+    hitSource = null; session = null;
+    $('ov').classList.remove('on'); $('intro').style.display = ''; renderer.domElement.style.display = 'none';
+    blocks.forEach((m) => scene.remove(m)); blocks.clear(); history.length = 0; origin = null;
+  });
+  $('intro').style.display = 'none'; $('ov').classList.add('on'); renderer.domElement.style.display = '';
+  $('hint').style.display = ''; $('hint').textContent = 'Mové el celular despacio apuntando al piso o a una mesa';
+}
+$('exit').onclick = () => { if (session) session.end(); };
+
+renderer.setAnimationLoop((t, frame) => {
+  if (!frame) return;
+  const ref = renderer.xr.getReferenceSpace();
+  hitPose = null;
+  if (hitSource) {
+    const res = frame.getHitTestResults(hitSource);
+    if (res.length) {
+      const pose = res[0].getPose(ref);
+      if (pose) { hitPose = new THREE.Matrix4().fromArray(pose.transform.matrix); }
+    }
+  }
+  reticle.visible = !!hitPose && !blocks.size;
+  if (hitPose) reticle.matrix.copy(hitPose);
+  if (hitPose && !blocks.size) $('hint').style.display = 'none';
+  // vista previa
+  const tc = targetCell();
+  ghost.visible = false;
+  if (tc && (tc.cell || tc.first)) {
+    ghost.visible = true; ghost.scale.setScalar(size);
+    ghost.material.color.set(0xffffff);
+    if (tc.first) ghost.position.set(tc.first.x, tc.first.y + size / 2, tc.first.z);
+    else ghost.position.copy(centerOf(...tc.cell));
+  } else if (tc && tc.obj) {
+    ghost.visible = true; ghost.scale.setScalar(size * 1.04); ghost.position.copy(tc.obj.position); ghost.material.color.set(0xff4444);
+  }
+  renderer.render(scene, camera);
+});
+
+// ---------- ¿Es compatible? ----------
+(async () => {
+  const b = $('start');
+  if (!window.isSecureContext) { b.textContent = 'No disponible'; msg('La página tiene que abrirse con https.'); return; }
+  if (!navigator.xr) { b.textContent = 'No disponible'; msg('Este navegador no tiene realidad aumentada. Abrilo en Chrome en un Android.'); return; }
+  let ok = false; try { ok = await navigator.xr.isSessionSupported('immersive-ar'); } catch {}
+  if (!ok) { b.textContent = 'No disponible'; msg('Este celular o navegador no admite realidad aumentada. Probá en Chrome para Android con "Servicios de Google Play para AR".'); return; }
+  b.disabled = false; b.textContent = 'Empezar';
+  b.onclick = startAR;
+})();
+}
+</script>
+</body>
+</html>
