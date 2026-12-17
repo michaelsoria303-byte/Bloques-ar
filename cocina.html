@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>YouTube con las manos</title>
 <style>
-:root{--bg:#0d1016;--card:#171c25;--ink:#eef2f7;--sub:#9aa5b5;--acc:#ff3b4f;--ok:#3ddc84}
+:root{--bg:#0d1016;--card:#171c25;--ink:#eef2f7;--sub:#9aa5b5;--acc:#ff3b4f}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
 .screen{position:fixed;inset:0;display:none}
@@ -25,63 +25,88 @@ input[type=text]{width:100%;font-size:16px;padding:14px;border-radius:12px;borde
 .err{color:#ff8a8a;min-height:22px;margin-top:10px;font-weight:600}
 .recent button{display:block;width:100%;text-align:left;margin-top:8px;padding:12px 14px;border-radius:12px;border:2px solid #2a3140;background:var(--card);color:var(--ink);font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .warn{background:#2a1f10;border:1px solid #6b4a1a;color:#ffd18a;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:14px}
+details{margin-top:16px;color:var(--sub);font-size:14px}
+details summary{font-weight:700;color:var(--ink)}
 ul.tips{color:var(--sub);padding-left:20px;font-size:14px}
 
 /* Escena */
 #stage{background:#000}
-#cam{position:absolute;inset:0;width:100%;height:100%}
-.eye{position:absolute;top:0;bottom:0;overflow:hidden}
+.eye{position:absolute;top:0;bottom:0;overflow:hidden;background:#0b0d12}
+.eye video.pt{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.eye video.mini{position:absolute;right:10px;bottom:10px;width:26%;max-width:170px;border-radius:10px;opacity:.85;transform:scaleX(-1)}
 .win{position:absolute;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 8px 30px rgba(0,0,0,.6);outline:3px solid rgba(255,255,255,.25)}
 .win.hot{outline-color:#ffd400}
-.win .video{position:absolute;left:0;right:0;top:0}
+.win .video{position:absolute;left:0;right:0;top:0;background:#000}
 .win .video iframe,.win .video>div{width:100%;height:100%;border:0;display:block;pointer-events:none}
-.bar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4%;padding:1.5% 0;background:rgba(15,18,24,.92)}
+.bar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:center;gap:3%;background:rgba(15,18,24,.94)}
+[data-act]{transition:background .1s}
 .bar span{flex:0 0 auto;display:grid;place-items:center;border-radius:50%;background:#2a3140;color:#fff;font-weight:900}
-.bar span.hot{background:#ffd400;color:#000}
+.hot[data-act],.bar span.hot{background:#ffd400!important;color:#000!important}
 .grip{position:absolute;right:0;bottom:0;background:linear-gradient(135deg,transparent 50%,#ffd400 50%);opacity:.9}
-#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.arrow{position:absolute;top:44%;color:#ffd400;font-weight:900;text-shadow:0 2px 6px #000;display:none}
+
+/* Panel de búsqueda */
+.search{position:absolute;display:none;background:rgba(17,21,29,.96);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.7);outline:2px solid #2a3140;padding:1.2%}
+.search.on{display:block}
+.search .field{display:flex;gap:1.5%;align-items:center;margin-bottom:1.2%}
+.search .q{flex:1;background:#0b0e14;border-radius:8px;padding:1.2% 2%;color:#fff;font-weight:700;min-height:1.6em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search .q.empty{color:#6b7584;font-weight:500}
+.search .k{display:inline-grid;place-items:center;background:#2a3140;color:#fff;border-radius:7px;font-weight:800}
+.search .row{display:flex;justify-content:center;gap:1%;margin-top:1%}
+.search .res{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5%;margin-top:1.5%}
+.search .res div{border-radius:8px;overflow:hidden;background:#0b0e14;color:#dfe5ee}
+.search .res img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.search .res p{margin:0;padding:3% 4%;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.search .msg{color:#ffd18a;text-align:center;margin-top:1.2%}
+
+#fx{position:absolute;inset:0;width:100%;height:100%}
 #exit{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;z-index:5;border:0;border-radius:20px;padding:10px 16px;background:rgba(0,0,0,.55);color:#fff;font-weight:700}
-#status{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:5;background:rgba(0,0,0,.6);color:#ffd400;font-weight:700;padding:6px 12px;border-radius:12px;font-size:14px;white-space:nowrap}
+#status{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;background:rgba(0,0,0,.6);color:#ffd400;font-weight:700;padding:6px 12px;border-radius:12px;font-size:14px;white-space:nowrap}
 </style>
 </head>
 <body>
 
 <section id="start" class="screen on"><div class="in">
   <h1>YouTube <b>con las manos</b></h1>
-  <p class="sub">Mirá un video mientras cocinás y manejalo con gestos, sin tocar el celular.</p>
+  <p class="sub">Mirá videos mientras hacés otras cosas y manejalos con gestos: moverlos, cambiarles el tamaño y buscar otros, sin tocar el celular.</p>
 
-  <label for="link">Link del video de YouTube</label>
-  <input id="link" type="text" placeholder="Pegá el link (Compartir → Copiar enlace)" autocomplete="off">
+  <label for="link">Link del video (opcional)</label>
+  <input id="link" type="text" placeholder="Pegá un link, o dejalo vacío y buscá adentro" autocomplete="off">
   <div class="recent" id="recent"></div>
 
   <label>Modo</label>
   <div class="modes" id="modePick">
     <button type="button" data-m="apoyado">Celular apoyado<small>Sin gafas · cámara de adelante · recomendado para cocinar</small></button>
-    <button type="button" data-m="gafas">Con gafas VR<small>Ves tu cocina por la cámara y el video flota</small></button>
+    <button type="button" data-m="gafas">Con gafas VR<small>Ves tu casa por la cámara; el video queda fijo en un lugar</small></button>
   </div>
 
   <div class="warn" id="warn" style="display:none">⚠️ Con las gafas ves por la cámara: más borroso, con algo de demora y sin profundidad. No uses cuchillos, hornallas ni aceite caliente con las gafas puestas.</div>
+
+  <details>
+    <summary>Búsqueda más confiable (opcional)</summary>
+    <p>La búsqueda usa servidores gratis que a veces fallan. Si querés que ande siempre, poné acá una clave gratuita de la API de YouTube (YouTube Data API v3, de Google Cloud).</p>
+    <input id="apikey" type="text" placeholder="Clave de API (empieza con AIza…)" autocomplete="off">
+  </details>
 
   <div class="err" id="err"></div>
   <button class="btn" id="go">Abrir</button>
 
   <ul class="tips">
-    <li><b>Mover:</b> juntá el pulgar y el índice (pellizco) sobre el video y arrastrá.</li>
-    <li><b>Tamaño:</b> pellizcá la esquina amarilla y arrastrá, o pellizcá el video con las dos manos y separalas o juntalas.</li>
-    <li><b>Botones:</b> apuntá con el índice y pellizcá: ⏯ pausa, «10 y 10» saltan 10 segundos, 🔊 sonido.</li>
-    <li>Sin gestos también anda: arrastrá con el dedo y cambiá el tamaño pellizcando la pantalla.</li>
+    <li><b>Pellizco</b> = juntar el pulgar y el índice. Un punto en la pantalla muestra tu mano.</li>
+    <li><b>Mover:</b> pellizcá el video y arrastrá. <b>Tamaño:</b> la esquina amarilla, o el video con las dos manos.</li>
+    <li><b>Buscar:</b> botón 🔍, y escribí pellizcando las teclas o tocá 🎤 y decí lo que buscás.</li>
+    <li>Con gafas, el video queda fijo en tu casa: si girás la cabeza, se queda ahí. El botón ⌖ lo trae adelante tuyo.</li>
   </ul>
 </div></section>
 
 <section id="stage" class="screen">
-  <canvas id="cam"></canvas>
   <div id="eyes"></div>
   <canvas id="fx"></canvas>
-  <div id="status">Cargando detector de manos…</div>
+  <div id="status"></div>
   <button id="exit">Salir</button>
 </section>
 
-<video id="video" playsinline muted autoplay style="display:none"></video>
+<video id="video" playsinline muted autoplay style="position:fixed;left:-10px;top:-10px;width:1px;height:1px;opacity:0"></video>
 
 <script>
 {
@@ -90,6 +115,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
+const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- Inicio ----------
 let mode = store.get('yh_mode', 'apoyado');
@@ -100,6 +126,7 @@ function setMode(m) {
 }
 $('modePick').querySelectorAll('button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 setMode(mode);
+$('apikey').value = store.get('yh_key', '');
 
 function videoId(s) {
   s = (s || '').trim();
@@ -118,16 +145,37 @@ function showRecent() {
 }
 showRecent();
 
+// ---------- Brújula: para dejar el video fijo en un lugar de la casa (modo gafas) ----------
+const CAM_HFOV = 65;      // ángulo horizontal aproximado de la cámara de atrás
+let heading = null, elev = 0, compassAt = 0;
+function onOrient(e) {
+  let a = e.alpha; if (a == null) return;
+  if (e.webkitCompassHeading != null) a = 360 - e.webkitCompassHeading;
+  else if (!(e.absolute || e.type === 'deviceorientationabsolute')) return;
+  const r = Math.PI / 180, ca = Math.cos(a * r), sa = Math.sin(a * r), cb = Math.cos((e.beta || 0) * r), sb = Math.sin((e.beta || 0) * r), cg = Math.cos((e.gamma || 0) * r), sg = Math.sin((e.gamma || 0) * r);
+  const vx = -(ca * sg + sa * sb * cg), vy = -(sa * sg - ca * sb * cg), vz = -(cb * cg);   // hacia dónde mira la cámara
+  const hd = (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360, el = Math.asin(Math.max(-1, Math.min(1, vz))) * 180 / Math.PI;
+  if (heading == null || performance.now() - compassAt > 1000) { heading = hd; elev = el; }
+  else { const d = ((hd - heading + 540) % 360) - 180; heading = (heading + d * 0.5 + 360) % 360; elev = elev * 0.5 + el * 0.5; }
+  compassAt = performance.now();
+}
+addEventListener('deviceorientationabsolute', onOrient);
+addEventListener('deviceorientation', onOrient);
+const anchored = () => vr && heading != null && performance.now() - compassAt < 1500;
+
 // ---------- Ventana del video ----------
-// Posición y tamaño en fracciones del "ojo" (la pantalla entera, o media pantalla con gafas)
+// win: posición y tamaño en fracciones del "ojo". Con gafas y brújula, además az/el: el lugar fijo en la casa.
 let win = store.get('yh_win', { x: 0.1, y: 0.12, w: 0.6 });
+let place = null;          // { az, el } dirección del centro del video en el mundo
 let vr = false, eyes = [], players = [], muted = false, ytReady = false;
-const BAR = 0.16;      // alto de la barra de botones, en proporción al alto del video
+const BAR = 0.17;
 const BUTTONS = [
-  { id: 'back', label: '«10' }, { id: 'play', label: '⏯' }, { id: 'fwd', label: '10»' }, { id: 'mute', label: '🔊' },
+  { id: 'search', label: '🔍' }, { id: 'back', label: '«10' }, { id: 'play', label: '⏯' }, { id: 'fwd', label: '10»' },
+  { id: 'mute', label: '🔊' }, { id: 'here', label: '⌖' },
 ];
 
 function eyeSize() { return { w: vr ? innerWidth / 2 : innerWidth, h: innerHeight }; }
+function ppd() { const v = $('video'), e = eyeSize(); if (!v.videoWidth) return e.w / CAM_HFOV; return v.videoWidth * Math.max(e.w / v.videoWidth, e.h / v.videoHeight) / CAM_HFOV; }
 function winPx() {
   const e = eyeSize(), w = win.w * e.w, vh = w * 9 / 16, bh = vh * BAR;
   return { x: win.x * e.w, y: win.y * e.h, w, vh, bh, h: vh + bh };
@@ -135,21 +183,47 @@ function winPx() {
 function clampWin() {
   const e = eyeSize();
   win.w = Math.max(0.25, Math.min(0.98, win.w));
+  if (anchored()) return;                 // fija en el mundo: puede quedar fuera de la vista
   const p = winPx();
   win.x = Math.max(-p.w * 0.6 / e.w, Math.min(1 - p.w * 0.4 / e.w, win.x));
   win.y = Math.max(-p.h * 0.6 / e.h, Math.min(1 - p.h * 0.4 / e.h, win.y));
 }
+// Pasa del lugar en el mundo (az/el) a la pantalla, y al revés
+function worldToWin() {
+  if (!anchored() || !place) return;
+  const e = eyeSize(), k = ppd(), p = winPx();
+  const dx = (((place.az - heading + 540) % 360) - 180) * k, dy = (elev - place.el) * k;
+  win.x = (e.w / 2 + dx - p.w / 2) / e.w; win.y = (e.h / 2 + dy - p.h / 2) / e.h;
+}
+function winToWorld() {
+  if (!anchored()) return;
+  const e = eyeSize(), k = ppd(), p = winPx();
+  place = { az: (heading + (p.x + p.w / 2 - e.w / 2) / k + 360) % 360, el: elev - (p.y + p.h / 2 - e.h / 2) / k };
+}
+function placeInFront() { if (anchored()) { win.x = (1 - win.w) / 2; const p = winPx(), e = eyeSize(); win.y = (e.h - p.h) / 2 / e.h; winToWorld(); } }
 
-function buildEyes(id) {
-  $('eyes').innerHTML = ''; eyes = []; players = [];
+function eyeHTML(i) {
+  return `${vr ? '<video class="pt" playsinline muted autoplay></video>' : '<video class="mini" playsinline muted autoplay></video>'}
+    <div class="win"><div class="video"><div id="yt${i}"></div></div>
+      <div class="bar">${BUTTONS.map(b => `<span data-act="btn:${b.id}">${b.label}</span>`).join('')}</div><div class="grip"></div></div>
+    <div class="arrow"></div>
+    <div class="search"></div>`;
+}
+function buildEyes() {
+  $('eyes').innerHTML = ''; eyes = [];
   const n = vr ? 2 : 1;
   for (let i = 0; i < n; i++) {
-    const eye = document.createElement('div'); eye.className = 'eye';
-    eye.innerHTML = `<div class="win"><div class="video"><div id="yt${i}"></div></div>
-      <div class="bar">${BUTTONS.map(b => `<span data-b="${b.id}">${b.label}</span>`).join('')}</div><div class="grip"></div></div>`;
+    const eye = document.createElement('div'); eye.className = 'eye'; eye.innerHTML = eyeHTML(i);
     $('eyes').appendChild(eye); eyes.push(eye);
+    // La cámara se muestra directo con <video> (sin copiarla a un canvas): menos demora
+    const pv = eye.querySelector('video'); pv.srcObject = stream; pv.play().catch(() => {});
   }
-  layout();
+  layout(); renderSearch();
+}
+function loadVideo(id) {
+  if (!id) return;
+  const n = eyes.length;
+  if (players.length) { players.forEach(pl => { try { pl.loadVideoById(id); } catch {} }); return; }
   const make = () => {
     for (let i = 0; i < n; i++) {
       players[i] = new YT.Player('yt' + i, {
@@ -157,7 +231,7 @@ function buildEyes(id) {
         playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 0, origin: location.origin },
         events: {
           onReady: (e) => { if (i > 0) e.target.mute(); e.target.playVideo(); },
-          onError: () => { status('Este video no se puede ver fuera de YouTube. Probá con otro.', 6000); },
+          onError: () => status('Este video no se puede ver fuera de YouTube. Buscá otro con 🔍', 6000),
         },
       });
     }
@@ -175,34 +249,47 @@ function layout() {
     Object.assign(w.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: p.h + 'px' });
     w.querySelector('.video').style.height = p.vh + 'px';
     const bar = w.querySelector('.bar'); bar.style.height = p.bh + 'px';
-    bar.querySelectorAll('span').forEach(s => { s.style.width = s.style.height = (p.bh * 0.78) + 'px'; s.style.fontSize = (p.bh * 0.32) + 'px'; });
+    bar.querySelectorAll('span').forEach(s => { s.style.width = s.style.height = (p.bh * 0.78) + 'px'; s.style.fontSize = (p.bh * 0.3) + 'px'; });
     const g = w.querySelector('.grip'); g.style.width = g.style.height = (p.bh * 1.1) + 'px';
+    // Flecha si el video quedó fuera de la vista
+    const ar = eye.querySelector('.arrow'), off = p.x + p.w < 0 ? 'left' : p.x > e.w ? 'right' : p.y + p.h < 0 ? 'up' : p.y > e.h ? 'down' : null;
+    ar.style.display = off ? 'block' : 'none';
+    if (off) {
+      ar.style.fontSize = Math.min(e.w, e.h) * 0.06 + 'px';
+      ar.textContent = { left: '◀ VIDEO', right: 'VIDEO ▶', up: '▲ VIDEO', down: '▼ VIDEO' }[off];
+      ar.style.left = off === 'left' ? '3%' : off === 'right' ? '' : '40%'; ar.style.right = off === 'right' ? '3%' : '';
+      ar.style.top = off === 'up' ? '5%' : off === 'down' ? '85%' : '44%';
+    }
+    // Panel de búsqueda: centrado delante tuyo
+    const sp = eye.querySelector('.search');
+    Object.assign(sp.style, { left: e.w * 0.06 + 'px', top: e.h * 0.05 + 'px', width: e.w * 0.88 + 'px', fontSize: Math.min(e.w * 0.026, e.h * 0.04) + 'px' });
   });
 }
-// Rectángulos de los botones (en píxeles del ojo)
-function buttonRects() {
-  const p = winPx(), s = p.bh * 0.78, gap = p.w * 0.04, total = BUTTONS.length * s + (BUTTONS.length - 1) * gap;
-  let x = p.x + (p.w - total) / 2;
-  return BUTTONS.map(b => { const r = { id: b.id, x, y: p.y + p.vh + (p.bh - s) / 2, w: s, h: s }; x += s + gap; return r; });
+
+function press(act) {
+  try { navigator.vibrate(25); } catch {}
+  flash = { act, until: performance.now() + 220 };
+  const [kind, val] = [act.slice(0, act.indexOf(':')), act.slice(act.indexOf(':') + 1)];
+  if (kind === 'btn') return pressBtn(val);
+  if (kind === 'key') return typeKey(val);
+  if (kind === 'res') { const r = results[+val]; if (r) { loadVideo(r.id); search.open = false; renderSearch(); remember('https://youtu.be/' + r.id); } }
 }
-function press(id) {
-  const P = players.filter(Boolean); if (!P.length) return;
+function pressBtn(id) {
+  const P = players.filter(Boolean);
   try {
-    if (id === 'play') {
-      const st = P[0].getPlayerState();
-      P.forEach(pl => st === 1 ? pl.pauseVideo() : pl.playVideo());
-    } else if (id === 'back' || id === 'fwd') {
-      const t = P[0].getCurrentTime() + (id === 'fwd' ? 10 : -10);
-      P.forEach(pl => pl.seekTo(Math.max(0, t), true));
-    } else if (id === 'mute') {
+    if (id === 'search') { search.open = !search.open; renderSearch(); return; }
+    if (id === 'here') { placeInFront(); worldToWin(); layout(); return; }
+    if (!P.length) return;
+    if (id === 'play') { const st = P[0].getPlayerState(); P.forEach(pl => st === 1 ? pl.pauseVideo() : pl.playVideo()); }
+    else if (id === 'back' || id === 'fwd') { const t = P[0].getCurrentTime() + (id === 'fwd' ? 10 : -10); P.forEach(pl => pl.seekTo(Math.max(0, t), true)); }
+    else if (id === 'mute') {
       muted = !muted; muted ? P[0].mute() : P[0].unMute();
-      eyes.forEach(e => e.querySelector('[data-b=mute]').textContent = muted ? '🔇' : '🔊');
+      eyes.forEach(e => e.querySelector('[data-act="btn:mute"]').textContent = muted ? '🔇' : '🔊');
     }
   } catch {}
-  try { navigator.vibrate(30); } catch {}
-  flash = { id, until: performance.now() + 250 };
 }
-let flash = { id: null, until: 0 };
+let flash = { act: null, until: 0 };
+function remember(link) { recent = [link, ...recent.filter(r => r !== link)].slice(0, 6); store.set('yh_recent', recent); showRecent(); }
 // Con gafas hay dos videos (uno por ojo): se mantienen sincronizados
 setInterval(() => {
   if (players.length < 2 || !players[0] || !players[1]) return;
@@ -213,11 +300,93 @@ setInterval(() => {
   } catch {}
 }, 1500);
 
+// ---------- Búsqueda ----------
+let search = { open: false, q: '', msg: '', busy: false, view: 'keys' };
+let results = [];
+const ROWS = ['1234567890', 'qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
+function renderSearch() {
+  const html = !search.open ? '' : `
+    <div class="field"><div class="q ${search.q ? '' : 'empty'}">${search.q ? esc(search.q) : 'Escribí o tocá 🎤…'}</div>
+      <span class="k" data-act="key:mic" style="width:9%;height:2.2em">🎤</span>
+      <span class="k" data-act="key:go" style="width:14%;height:2.2em;background:#ff3b4f">Buscar</span>
+      <span class="k" data-act="key:close" style="width:7%;height:2.2em">✕</span></div>
+    ${search.view === 'results' && results.length ? `
+      <div class="res">${results.slice(0, 6).map((r, i) => `<div data-act="res:${i}"><img src="${esc(r.thumb)}" alt=""><p>${esc(r.title)}</p></div>`).join('')}</div>
+      <div class="row"><span class="k" data-act="key:keys" style="width:30%;height:2.1em">⌨ Teclado</span></div>` : `
+      ${ROWS.map(r => `<div class="row">${[...r].map(c => `<span class="k" data-act="key:${c}" style="width:8.6%;height:2.1em">${c.toUpperCase()}</span>`).join('')}</div>`).join('')}
+      <div class="row"><span class="k" data-act="key:space" style="width:40%;height:2.1em">espacio</span>
+        <span class="k" data-act="key:del" style="width:14%;height:2.1em">⌫</span>
+        <span class="k" data-act="key:clear" style="width:14%;height:2.1em">Borrar</span>
+        ${results.length ? '<span class="k" data-act="key:results" style="width:18%;height:2.1em">Resultados</span>' : ''}</div>`}
+    ${search.msg ? `<div class="msg">${esc(search.msg)}</div>` : ''}`;
+  eyes.forEach(e => { const sp = e.querySelector('.search'); sp.innerHTML = html; sp.classList.toggle('on', search.open); });
+}
+function typeKey(k) {
+  if (k === 'close') { search.open = false; }
+  else if (k === 'space') search.q += ' ';
+  else if (k === 'del') search.q = search.q.slice(0, -1);
+  else if (k === 'clear') search.q = '';
+  else if (k === 'go') { doSearch(); return; }
+  else if (k === 'keys') search.view = 'keys';
+  else if (k === 'results') search.view = 'results';
+  else if (k === 'mic') { listen(); return; }
+  else if (k.length === 1) search.q += k;
+  renderSearch();
+}
+// Dictado por voz (más rápido que escribir con la mano)
+function listen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { search.msg = 'Este navegador no permite dictado. Escribí con las teclas.'; renderSearch(); return; }
+  const rec = new SR(); rec.lang = 'es-AR'; rec.interimResults = false; rec.maxAlternatives = 1;
+  search.msg = '🎤 Escuchando… decí lo que querés buscar'; renderSearch();
+  rec.onresult = (e) => { search.q = e.results[0][0].transcript; search.msg = ''; renderSearch(); doSearch(); };
+  rec.onerror = () => { search.msg = 'No te escuché. Probá de nuevo.'; renderSearch(); };
+  rec.onend = () => { if (search.msg.startsWith('🎤')) { search.msg = ''; renderSearch(); } };
+  try { rec.start(); } catch {}
+}
+// Servidores de búsqueda: primero la clave propia (si hay), después servidores gratis
+const INVIDIOUS = ['https://inv.nadeko.net', 'https://invidious.nerdvpn.de', 'https://yewtu.be', 'https://invidious.privacyredirect.com'];
+const PIPED = ['https://pipedapi.kavin.rocks', 'https://pipedapi.adminforge.de', 'https://api.piped.private.coffee'];
+async function getJSON(url, ms = 6000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { signal: ac.signal }); if (!r.ok) throw 0; return await r.json(); } finally { clearTimeout(t); }
+}
+async function findVideos(q) {
+  const key = store.get('yh_key', '');
+  if (key) {
+    try {
+      const j = await getJSON(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&regionCode=AR&relevanceLanguage=es&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`);
+      return j.items.map(it => ({ id: it.id.videoId, title: it.snippet.title.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'), thumb: it.snippet.thumbnails.medium.url }));
+    } catch {}
+  }
+  for (const base of INVIDIOUS) {
+    try {
+      const j = await getJSON(`${base}/api/v1/search?type=video&region=AR&q=${encodeURIComponent(q)}`);
+      const out = j.filter(v => v.videoId).map(v => ({ id: v.videoId, title: v.title, thumb: `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg` }));
+      if (out.length) return out;
+    } catch {}
+  }
+  for (const base of PIPED) {
+    try {
+      const j = await getJSON(`${base}/search?filter=videos&q=${encodeURIComponent(q)}`);
+      const out = (j.items || []).map(v => { const id = (v.url || '').split('v=')[1]; return id && { id: id.slice(0, 11), title: v.title, thumb: `https://i.ytimg.com/vi/${id.slice(0, 11)}/mqdefault.jpg` }; }).filter(Boolean);
+      if (out.length) return out;
+    } catch {}
+  }
+  throw new Error('sin servidores');
+}
+async function doSearch() {
+  const q = search.q.trim(); if (!q || search.busy) return;
+  search.busy = true; search.msg = 'Buscando…'; results = []; renderSearch();
+  try { results = await findVideos(q); search.view = 'results'; search.msg = results.length ? 'Pellizcá un video para verlo' : 'No encontré videos.'; }
+  catch { search.msg = 'Los servidores de búsqueda no respondieron. Probá de nuevo, o poné una clave de API en la pantalla de inicio.'; }
+  search.busy = false; renderSearch();
+}
+
 // ---------- Cámara ----------
 let stream = null;
 async function startCamera(facing) {
   const tries = [
-    // Full HD (o lo máximo que permita la cámara)
     { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
     { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
     { facingMode: facing }, true,
@@ -228,7 +397,7 @@ async function startCamera(facing) {
     catch (e) { last = e; await new Promise(r => setTimeout(r, 400)); }
   }
   if (!stream) throw last;
-  try {   // enfoque automático continuo, si la cámara lo permite
+  try {
     const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities ? tr.getCapabilities() : {};
     if (caps.focusMode && caps.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
   } catch {}
@@ -256,40 +425,57 @@ function loadHands() {
   return handsLoading;
 }
 
-// Cada mano: cursor (punta del índice) y si está pellizcando
-let cursors = [];          // [{x, y, pinch, id}] en píxeles del ojo
+let cursors = [];
 const smooth = {};
-let lastT = -1, lastDetect = 0;
+let lastT = -1;
 function detectHands() {
   const v = $('video');
-  if (!hands || !v.videoWidth || v.currentTime === lastT || performance.now() - lastDetect < 40) return;
-  lastT = v.currentTime; lastDetect = performance.now();
+  if (!hands || !v.videoWidth || v.currentTime === lastT) return;      // cada cuadro nuevo de la cámara
+  lastT = v.currentTime;
   let r; try { r = hands.detectForVideo(v, performance.now()); } catch { return; }
   const e = eyeSize(), vw = v.videoWidth, vh = v.videoHeight;
   const sc = Math.max(e.w / vw, e.h / vh), ox = (e.w - vw * sc) / 2, oy = (e.h - vh * sc) / 2;
-  const mirror = mode === 'apoyado';        // cámara de adelante: se ve como un espejo
+  const mirror = !vr;
   const out = [];
   (r.landmarks || []).forEach((lm, i) => {
     const hand = (r.handedness && r.handedness[i] && r.handedness[i][0] && r.handedness[i][0].categoryName) || ('h' + i);
     const ix = lm[8].x, iy = lm[8].y, tx = lm[4].x, ty = lm[4].y;
     const size = Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y) || 0.1;
     const ratio = Math.hypot(ix - tx, iy - ty) / size;
-    // punto entre el pulgar y el índice: no salta al pellizcar
     let px = (ix + tx) / 2 * vw * sc + ox, py = (iy + ty) / 2 * vh * sc + oy;
     if (mirror) px = e.w - px;
     const s = smooth[hand] || { x: px, y: py, pinch: false };
-    s.x = s.x * 0.45 + px * 0.55; s.y = s.y * 0.45 + py * 0.55;
-    s.pinch = s.pinch ? ratio < 0.5 : ratio < 0.32;          // con margen para que no parpadee
+    // suavizado que sigue rápido los movimientos grandes y quieto en los chicos (menos retraso)
+    const jump = Math.hypot(px - s.x, py - s.y), a = Math.min(0.9, 0.35 + jump / 60);
+    s.x += (px - s.x) * a; s.y += (py - s.y) * a;
+    s.pinch = s.pinch ? ratio < 0.5 : ratio < 0.32;
     smooth[hand] = s;
     out.push({ id: hand, x: s.x, y: s.y, pinch: s.pinch });
   });
   cursors = out;
 }
 
-// ---------- Gestos ----------
-// grab: { mode:'move'|'resize'|'scale', ... } según dónde empezó el pellizco
-let grabs = {}, scaleStart = null;
+// ---------- Qué hay debajo de la mano ----------
+// Busca el botón/tecla/resultado (data-act) en el primer ojo, en coordenadas del ojo
+function actAt(q) {
+  const eye = eyes[0]; if (!eye) return null;
+  const eb = eye.getBoundingClientRect();
+  const els = eye.querySelectorAll('[data-act]');
+  let best = null, bestD = 1e9;
+  for (const el of els) {
+    const r = el.getBoundingClientRect(); if (!r.width) continue;
+    const x = r.left - eb.left, y = r.top - eb.top, pad = Math.min(r.width, r.height) * 0.15;
+    if (q.x >= x - pad && q.x <= x + r.width + pad && q.y >= y - pad && q.y <= y + r.height + pad) {
+      const d = Math.hypot(q.x - (x + r.width / 2), q.y - (y + r.height / 2));
+      if (d < bestD) { bestD = d; best = el.dataset.act; }
+    }
+  }
+  return best;
+}
 function inRect(q, r, pad = 0) { return q.x >= r.x - pad && q.x <= r.x + r.w + pad && q.y >= r.y - pad && q.y <= r.y + r.h + pad; }
+
+// ---------- Gestos ----------
+let grabs = {}, scaleStart = null;
 function handleGestures() {
   const e = eyeSize(), p = winPx();
   const winR = { x: p.x, y: p.y, w: p.w, h: p.h }, gripR = { x: p.x + p.w - p.bh * 1.4, y: p.y + p.h - p.bh * 1.4, w: p.bh * 1.6, h: p.bh * 1.6 };
@@ -298,25 +484,22 @@ function handleGestures() {
     now[c.id] = c;
     const g = grabs[c.id];
     if (c.pinch && !g) {
-      // empieza un pellizco: ¿botón, esquina o video?
-      const btn = buttonRects().find(b => inRect(c, b, b.w * 0.25));
-      if (btn) { press(btn.id); grabs[c.id] = { mode: 'none' }; }
+      const act = actAt(c);
+      if (act) { press(act); grabs[c.id] = { mode: 'none' }; }
+      else if (search.open) grabs[c.id] = { mode: 'none' };          // con el buscador abierto no se mueve el video
       else if (inRect(c, gripR)) grabs[c.id] = { mode: 'resize', sx: c.x, sw: win.w };
       else if (inRect(c, winR, 10)) grabs[c.id] = { mode: 'move', dx: c.x - p.x, dy: c.y - p.y };
       else grabs[c.id] = { mode: 'none' };
     } else if (!c.pinch && g) delete grabs[c.id];
   }
-  for (const id in grabs) if (!now[id]) delete grabs[id];      // la mano salió de la vista
+  for (const id in grabs) if (!now[id]) delete grabs[id];
 
-  // Dos manos pellizcando el video: separarlas agranda, juntarlas achica
   const two = Object.keys(grabs).filter(id => grabs[id].mode === 'move' || grabs[id].mode === 'scale');
   if (two.length >= 2) {
     const a = now[two[0]], b = now[two[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (!scaleStart) scaleStart = { d, w: win.w, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, x: win.x, y: win.y };
-    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    if (!scaleStart) scaleStart = { d, w: win.w };
     win.w = Math.max(0.25, Math.min(0.98, scaleStart.w * d / Math.max(20, scaleStart.d)));
-    const np = winPx();
-    // mantiene el video centrado entre las manos
+    const np = winPx(), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
     win.x = (cx - np.w / 2) / e.w; win.y = (cy - np.h / 2) / e.h;
     two.forEach(id => grabs[id].mode = 'scale');
   } else {
@@ -328,21 +511,23 @@ function handleGestures() {
       if (g.mode === 'resize') win.w = Math.max(0.25, Math.min(0.98, g.sw + (c.x - g.sx) / e.w));
     }
   }
-  if (Object.keys(grabs).some(id => grabs[id].mode !== 'none')) { clampWin(); layout(); saveWinSoon(); }
+  const moving = Object.keys(grabs).some(id => grabs[id].mode !== 'none');
+  if (moving) { clampWin(); winToWorld(); saveWinSoon(); }
+  return moving;
 }
 let saveT = 0;
-function saveWinSoon() { clearTimeout(saveT); saveT = setTimeout(() => store.set('yh_win', win), 500); }
+function saveWinSoon() { clearTimeout(saveT); saveT = setTimeout(() => store.set('yh_win', { x: win.x, y: win.y, w: win.w }), 500); }
 
-// También con el dedo en la pantalla (sin gafas): arrastrar y pellizcar para el tamaño
+// También con el dedo en la pantalla: tocar botones, arrastrar y pellizcar para el tamaño
 const touches = new Map(); let pinch0 = null;
 function eyePoint(ev) { const e = eyeSize(); return { x: ev.clientX % e.w, y: ev.clientY }; }
-$('fx').style.pointerEvents = 'auto';
 $('fx').addEventListener('pointerdown', (ev) => {
   const q = eyePoint(ev); touches.set(ev.pointerId, q);
   if (touches.size === 1) {
-    const btn = buttonRects().find(b => inRect(q, b, 6));
-    if (btn) { press(btn.id); touches.get(ev.pointerId).btn = true; return; }
-    const p = winPx(); touches.get(ev.pointerId).dx = q.x - p.x; touches.get(ev.pointerId).dy = q.y - p.y;
+    const act = actAt(q);
+    if (act) { press(act); q.btn = true; return; }
+    if (search.open) { q.btn = true; return; }
+    const p = winPx(); q.dx = q.x - p.x; q.dy = q.y - p.y;
   }
 });
 $('fx').addEventListener('pointermove', (ev) => {
@@ -354,59 +539,40 @@ $('fx').addEventListener('pointermove', (ev) => {
     if (!pinch0) pinch0 = { d, w: win.w };
     win.w = Math.max(0.25, Math.min(0.98, pinch0.w * d / Math.max(20, pinch0.d)));
   } else if (!t.btn && t.dx != null) { win.x = (q.x - t.dx) / e.w; win.y = (q.y - t.dy) / e.h; }
-  clampWin(); layout(); saveWinSoon();
+  clampWin(); winToWorld(); saveWinSoon();
 });
 const endTouch = (ev) => { touches.delete(ev.pointerId); if (touches.size < 2) pinch0 = null; };
 $('fx').addEventListener('pointerup', endTouch); $('fx').addEventListener('pointercancel', endTouch);
 
 // ---------- Dibujo ----------
-const cam = $('cam'), cctx = cam.getContext('2d'), fx = $('fx'), fctx = fx.getContext('2d');
-// La cámara se dibuja con la resolución real de la pantalla (más nítida); los cursores en píxeles normales
-const DPR = Math.min(2, devicePixelRatio || 1);
-function fit() {
-  cam.width = Math.round(innerWidth * DPR); cam.height = Math.round(innerHeight * DPR);
-  fx.width = innerWidth; fx.height = innerHeight;
-  if (eyes.length) { clampWin(); layout(); }
-}
+const fx = $('fx'), fctx = fx.getContext('2d');
+function fit() { fx.width = innerWidth; fx.height = innerHeight; if (eyes.length) { clampWin(); layout(); } }
 addEventListener('resize', fit);
-
 let statusUntil = Infinity;
 function status(t, ms) { $('status').textContent = t; $('status').style.display = t ? '' : 'none'; statusUntil = ms ? performance.now() + ms : Infinity; }
 
+let wasAnchored = false;
 function loop() {
   if (!$('stage').classList.contains('on')) return;
-  detectHands(); handleGestures();
-  const W = innerWidth, H = innerHeight, e = eyeSize(), v = $('video');
-  // Fondo: con gafas, la cámara (ves tu cocina); apoyado, oscuro con la cámara chiquita
-  cctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cctx.fillStyle = '#0b0d12'; cctx.fillRect(0, 0, W, H);
-  if (v.videoWidth) {
-    if (vr) {
-      const sc = Math.max(e.w / v.videoWidth, e.h / v.videoHeight), dw = v.videoWidth * sc, dh = v.videoHeight * sc;
-      cctx.drawImage(v, (e.w - dw) / 2, (e.h - dh) / 2, dw, dh);
-      cctx.setTransform(1, 0, 0, 1, 0, 0);
-      cctx.drawImage(cam, 0, 0, cam.width / 2, cam.height, cam.width / 2, 0, cam.width / 2, cam.height);
-      cctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      cctx.fillStyle = '#000'; cctx.fillRect(e.w - 2, 0, 4, H);
-    } else {
-      const pw = Math.min(160, W * 0.28), ph = pw * v.videoHeight / v.videoWidth;
-      cctx.save(); cctx.globalAlpha = 0.85; cctx.translate(W - 12, H - ph - 12); cctx.scale(-1, 1);
-      cctx.drawImage(v, 0, 0, pw, ph); cctx.restore();
-    }
-  }
-  // Cursores de las manos y resaltado
+  detectHands();
+  const moving = handleGestures();
+  // Con gafas y brújula, el video queda fijo en el lugar de la casa donde lo dejaste
+  if (anchored() && !wasAnchored) { if (place) worldToWin(); else placeInFront(); }
+  wasAnchored = anchored();
+  if (!moving && !touches.size) worldToWin();
+  layout();
+
+  const W = innerWidth, H = innerHeight, e = eyeSize();
   fctx.clearRect(0, 0, W, H);
-  const p = winPx(), btns = buttonRects();
-  let hotWin = false; const hotBtn = new Set();
-  for (const c of cursors) {
-    if (inRect(c, p, 10)) hotWin = true;
-    btns.forEach(b => { if (inRect(c, b, b.w * 0.25)) hotBtn.add(b.id); });
-  }
-  if (performance.now() < flash.until) hotBtn.add(flash.id);
+  // resaltado de lo que tenés debajo de la mano
+  const hot = new Set(cursors.map(c => actAt(c)).filter(Boolean));
+  if (performance.now() < flash.until) hot.add(flash.act);
+  const p = winPx(), overWin = cursors.some(c => inRect(c, p, 10));
   eyes.forEach(eye => {
-    eye.querySelector('.win').classList.toggle('hot', hotWin || Object.keys(grabs).length > 0);
-    eye.querySelectorAll('.bar span').forEach(s => s.classList.toggle('hot', hotBtn.has(s.dataset.b)));
+    eye.querySelector('.win').classList.toggle('hot', overWin || moving);
+    eye.querySelectorAll('[data-act]').forEach(el => el.classList.toggle('hot', hot.has(el.dataset.act)));
   });
+  if (vr) { fctx.fillStyle = '#000'; fctx.fillRect(e.w - 2, 0, 4, H); }
   for (let i = 0; i < (vr ? 2 : 1); i++) {
     for (const c of cursors) {
       const x = c.x + i * e.w, r = Math.min(e.w, H) * (c.pinch ? 0.022 : 0.03);
@@ -421,11 +587,12 @@ function loop() {
 
 // ---------- Abrir / salir ----------
 $('go').onclick = async () => {
-  const id = videoId($('link').value), err = $('err');
-  if (!id) { err.textContent = 'Pegá un link de YouTube válido.'; return; }
+  try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
+  store.set('yh_key', $('apikey').value.trim());
+  const link = $('link').value.trim(), id = videoId(link), err = $('err');
+  if (link && !id) { err.textContent = 'Ese link no parece de YouTube. Dejalo vacío para buscar adentro.'; return; }
   err.textContent = '';
-  const link = $('link').value.trim();
-  recent = [link, ...recent.filter(r => r !== link)].slice(0, 6); store.set('yh_recent', recent); showRecent();
+  if (id) remember(link);
   vr = mode === 'gafas';
   err.style.color = '#9be59b'; err.textContent = 'Abriendo la cámara…';
   try { await startCamera(vr ? 'environment' : 'user'); }
@@ -434,15 +601,18 @@ $('go').onclick = async () => {
   $('start').classList.remove('on'); $('stage').classList.add('on');
   try { await document.documentElement.requestFullscreen(); } catch {}
   if (vr) { try { await screen.orientation.lock('landscape'); } catch {} }
-  fit(); buildEyes(id); clampWin(); layout();
+  place = null; wasAnchored = false;
+  fit(); buildEyes(); clampWin(); layout();
+  if (id) loadVideo(id); else { search.open = true; renderSearch(); }
+  // si no hay video todavía, el reproductor se crea con el primer resultado
   status('Cargando detector de manos…');
-  loadHands().then(() => status('Listo: pellizcá el video para moverlo', 3500))
+  loadHands().then(() => status(id ? 'Listo: pellizcá el video para moverlo' : 'Listo: buscá un video', 3500))
     .catch(() => status('No cargó el detector de manos. Podés usar el dedo en la pantalla.', 6000));
   requestAnimationFrame(loop);
 };
 $('exit').onclick = async () => {
   players.forEach(pl => { try { pl.destroy(); } catch {} }); players = [];
-  $('eyes').innerHTML = ''; eyes = [];
+  $('eyes').innerHTML = ''; eyes = []; results = []; search = { open: false, q: '', msg: '', busy: false, view: 'keys' };
   stopCamera();
   try { await document.exitFullscreen(); } catch {}
   $('stage').classList.remove('on'); $('start').classList.add('on');
